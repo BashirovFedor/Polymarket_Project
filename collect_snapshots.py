@@ -73,34 +73,31 @@ while enough_liquidity and params["offset"] <= 1000:
                 sum_no += 1 - market["bestBid"]
                 valid_market_number += 1
             else:
-                row = {
-                    "timestamp": date_now.strftime("%Y-%m-%d %H:%M:%S"),
-                    "slug": event["slug"],
-                    "liquidity": event["liquidity"],
-                    "endDate": event["endDate"],
-                    "tag_id": event.get("tag_id", "no_tag"),
-                    "sum_no": sum_no,
-                    "dif_to_threshold": valid_market_number - sum_no
-                }
-                append_ok = "No"
-
+                
                 event_count += 1
                 if sum_no < valid_market_number - 1:
                     profit = (valid_market_number - 1 - sum_no) / sum_no * 100
+
                     if profit > max_profit:
                         max_profit = profit
+
                     apr = profit / ((datetime.fromisoformat(event["endDate"]) - date_now).total_seconds() / 86400) * 365
+                    row = ({
+                        "timestamp": date_now.strftime("%Y-%m-%d %H:%M:%S"),
+                        "slug": event["slug"],
+                        "liquidity": event["liquidity"],
+                        "endDate": event["endDate"],
+                        "id": event["id"],
+                        "sum_no": sum_no,
+                        "dif_to_threshold": valid_market_number - sum_no,
+                        "profit": profit,
+                        "apr": apr,
+                        "link": f"https://polymarket.com/event/{event['slug']}"
+                        })
+                    rows.append(row)
+                    
                     if apr >= 20:
-                        event_list.append([event["slug"], apr])
-                        append_ok = "Yes"
-                row.update({
-                    "profit": profit,
-                    "apr": apr,
-                    "append": append_ok,
-                    "link": f"https://polymarket.com/event/{event['slug']}"
-                    })
-                rows.append(row)
-                
+                        event_list.append([event["slug"], apr])                             
                 
     params["offset"] += 100
 

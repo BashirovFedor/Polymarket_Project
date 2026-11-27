@@ -2,3 +2,4 @@ venv/
 utils/test.py
 utils/query_params.txt
 data/
+start_venv.txt
