@@ -2,10 +2,10 @@ import requests
 import json
 import os
 import pandas as pd
-from datetime import datetime, timezone, timedelta
+from datetime import datetime as dt, timezone, timedelta
 
 url = "https://gamma-api.polymarket.com/events"
-date_now = datetime.now(timezone.utc)
+date_now = dt.now(timezone.utc)
 max_date = (date_now + timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 params = {
@@ -15,14 +15,12 @@ params = {
     "negRisk": True,
     "order": "liquidity",
     "ascending": False,
-    "exclude_tag_id": 1,
     "end_date_max": max_date,
     "offset": 0
 }
 
 event_list = []
 enough_liquidity = True
-max_profit = 0
 event_count = 0
 rows = []
 while enough_liquidity and params["offset"] <= 1000:
@@ -44,6 +42,10 @@ while enough_liquidity and params["offset"] <= 1000:
                 break
 
             if not event.get("endDate"):
+                continue
+
+            event_tags = [tag["slug"] for tag in (event.get("tags") or []) if isinstance(tag, dict) and tag.get("slug")]
+            if "sports" in event_tags and "games" in event_tags:
                 continue
 
             sum_no = 0
@@ -78,16 +80,14 @@ while enough_liquidity and params["offset"] <= 1000:
                 if sum_no < valid_market_number - 1:
                     profit = (valid_market_number - 1 - sum_no) / sum_no * 100
 
-                    if profit > max_profit:
-                        max_profit = profit
-
-                    apr = profit / ((datetime.fromisoformat(event["endDate"]) - date_now).total_seconds() / 86400) * 365
+                    apr = profit / ((dt.fromisoformat(event["endDate"]) - date_now).total_seconds() / 86400) * 365
                     row = ({
                         "timestamp": date_now.strftime("%Y-%m-%d %H:%M:%S"),
                         "slug": event["slug"],
+                        "event_id": event["id"],
+                        "event_tags": ", ".join(event_tags),
                         "liquidity": event["liquidity"],
                         "endDate": event["endDate"],
-                        "id": event["id"],
                         "sum_no": sum_no,
                         "dif_to_threshold": valid_market_number - sum_no,
                         "profit": profit,
@@ -115,4 +115,9 @@ try:
 except FileNotFoundError:
     combined_df = new_df
 
-combined_df.to_csv(csv_path, index=False, encoding="utf-8")
+if combined_df.empty:
+    print("Арбитраж в negRisk-событиях не найден")
+else:
+    combined_df["event_id"] = combined_df["event_id"].astype("int64")
+    combined_df = combined_df.drop_duplicates(subset="event_id", keep="last")
+    combined_df.to_csv(csv_path, index=False, encoding="utf-8")

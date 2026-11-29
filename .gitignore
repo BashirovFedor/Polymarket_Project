@@ -1,5 +1,5 @@
 venv/
-utils/test.py
-utils/query_params.txt
+utils/
 data/
 start_venv.txt
+overvalued_markets_parser.py
